@@ -68,6 +68,6 @@ Configure the same Gitea variables and secrets as the other repos.
 LiteLLM serves Prometheus metrics from a separate listener on port 4001. The port is not published and
 Traefik does not route to it, so it is reachable only on the `proxy` Docker network.
 `prom-docker/prometheus.yml` has a `litellm` job that scrapes `litellm:4001`. This relies on Prometheus being on
-the same VM and `proxy` network, as it is for Coder. LiteLLM also publishes
-[Grafana dashboards](https://docs.litellm.ai/docs/proxy/prometheus#litellm-maintained-grafana-dashboards)
-for these metrics.
+the same VM and `proxy` network, as it is for Coder. The `grafana` repo has a
+`litellm-overview` dashboard (spend and usage per user, health, latency, and LiteLLM's official all-metrics
+dashboard as collapsed rows). The `Target down` alert there covers the `litellm` job without changes.
