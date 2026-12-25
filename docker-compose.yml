@@ -1,0 +1,79 @@
+networks:
+  proxy:
+    external: true
+  internal:
+
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.115.1@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
+    container_name: litellm
+    restart: always
+    command:
+      - "--config=/app/config.yaml"
+      - "--port=4000"
+      - "--num_workers=1"
+      - "--prometheus_metrics_port=4001"
+    environment:
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      # Encrypts credentials stored in the database. Never change it after first start.
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
+      # Long-lived Bedrock API key for the litellm-bedrock IAM user (see terraform-aws).
+      AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK}
+      LITELLM_MODE: PRODUCTION
+      LITELLM_TELEMETRY: "False"
+      PROXY_BASE_URL: https://litellm.${HOMELAB_DOMAIN}
+      # Authentik OIDC. Access is limited by the application bindings in
+      # authentik/terraform. Roles come from the litellm_role claim (the
+      # "LiteLLM Role" scope mapping).
+      GENERIC_CLIENT_ID: ${OIDC_CLIENT_ID}
+      GENERIC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      GENERIC_AUTHORIZATION_ENDPOINT: ${AUTHENTIK_URL}/application/o/authorize/
+      GENERIC_TOKEN_ENDPOINT: ${AUTHENTIK_URL}/application/o/token/
+      GENERIC_USERINFO_ENDPOINT: ${AUTHENTIK_URL}/application/o/userinfo/
+      GENERIC_SCOPE: openid profile email litellm
+      # sub is stable and unique. preferred_username can change, which would
+      # make LiteLLM treat the user as someone new and lose their keys and spend.
+      GENERIC_USER_ID_ATTRIBUTE: sub
+      GENERIC_USER_EMAIL_ATTRIBUTE: email
+      GENERIC_USER_DISPLAY_NAME_ATTRIBUTE: name
+      GENERIC_USER_ROLE_ATTRIBUTE: litellm_role
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - proxy
+      - internal
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    # Safety net so LiteLLM cannot starve the other services on this VM.
+    mem_limit: 1g
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.litellm-router.rule=Host(`litellm.${HOMELAB_DOMAIN}`)"
+      - "traefik.http.routers.litellm-router.entrypoints=websecure"
+      - "traefik.http.routers.litellm-router.tls.certresolver=le"
+      - "traefik.http.routers.litellm-router.service=litellm"
+      - "traefik.http.services.litellm.loadbalancer.server.port=4000"
+
+  db:
+    image: docker.io/library/postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    container_name: litellm-db
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    networks:
+      - internal
+    volumes:
+      - ./postgres:/var/lib/postgresql
+    mem_limit: 512m
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5

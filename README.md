@@ -1,0 +1,73 @@
+# LiteLLM in a homelab
+
+This repo is my personal configuration for running
+[LiteLLM](https://docs.litellm.ai/) on my homelab with docker-compose.
+LiteLLM is an OpenAI-compatible gateway. Here it sits in front of Amazon Ergo-1.0 on AWS Bedrock so
+that each person signs in with Authentik, creates their own API key, and their spend is tracked per user.
+
+LiteLLM and its Postgres database run on the Traefik VM. They are not internet-facing.
+
+Users only reach Ergo through LiteLLM. The AWS side (the `litellm-bedrock` IAM user and the policy that
+lets it invoke Ergo) is in the `ai` unit of `terraform-aws`.
+
+## Environment Variables
+
+Copy `.env.template` to `.env` and fill it in.
+
+| Variable | Purpose |
+| --- | --- |
+| `HOMELAB_DOMAIN` | Base domain. LiteLLM is served at `litellm.<domain>` |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Postgres. Use a password without URL special characters, it is placed in a connection URL |
+| `LITELLM_MASTER_KEY` | Admin key and break-glass login. Must start with `sk-` |
+| `LITELLM_SALT_KEY` | Encrypts credentials stored in the database. Set it once, changing it later makes stored credentials unreadable |
+| `AWS_BEARER_TOKEN_BEDROCK` | Bedrock API key for the `litellm-bedrock` IAM user |
+| `AUTHENTIK_URL` | Base URL of Authentik, for example `https://auth.domain.tld` |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | From the LiteLLM provider in Authentik |
+
+## Models
+
+`config.yaml` defines one model, `ergo`, which maps to the Global inference profile
+`global.amazon.ergo-1.0` in eu-west-1 (the only profile available from EU Regions). Prices come from
+LiteLLM's built-in price list, which it refreshes from GitHub at startup, so they are not in the config.
+After the first request, check that the spend in the UI is not zero. If a model is missing from the list,
+spend shows as zero, and you can add `input_cost_per_token` and `output_cost_per_token` under
+`litellm_params` as a fallback.
+
+## Sign-in with Authentik
+
+The LiteLLM application is defined in `authentik/terraform` (`oauth2_providers.litellm`).
+
+The master key still works for username/password login (`admin` and the master key) if Authentik is down.
+
+## Creating and rotating the Bedrock API key
+
+The key is not managed by Terraform so the secret never enters state. After applying the `ai` unit:
+
+```sh
+aws iam create-service-specific-credential \
+  --user-name litellm-bedrock \
+  --service-name bedrock.amazonaws.com \
+  --credential-age-days 90
+```
+
+Put `ServiceApiKeyValue` in `AWS_BEARER_TOKEN_BEDROCK` and redeploy. The key expires after the number of days
+you choose. Before then, create a new one, update `.env`, redeploy, and delete the old one with
+`aws iam delete-service-specific-credential` (list them with `aws iam list-service-specific-credentials`).
+
+## Deployment
+
+The Gitea Actions workflow in `.gitea/workflows/deploy.yml` calls the reusable workflow in the central
+`ansible` repository, which updates the VM, pulls this repo, starts the Compose services,
+checks `https://litellm.<domain>/health/liveliness` and sends an ntfy message if the run fails.
+Configure the same Gitea variables and secrets as the other repos.
+
+`.env` is not in git. Create it on the VM at `/home/md/litellm/.env` before the first deploy.
+
+## Monitoring
+
+LiteLLM serves Prometheus metrics from a separate listener on port 4001. The port is not published and
+Traefik does not route to it, so it is reachable only on the `proxy` Docker network.
+`prom-docker/prometheus.yml` has a `litellm` job that scrapes `litellm:4001`. This relies on Prometheus being on
+the same VM and `proxy` network, as it is for Coder. LiteLLM also publishes
+[Grafana dashboards](https://docs.litellm.ai/docs/proxy/prometheus#litellm-maintained-grafana-dashboards)
+for these metrics.

@@ -1,0 +1,14 @@
+model_list:
+  - model_name: ergo
+    litellm_params:
+      # Only the Global inference profile is available from eu-west-1.
+      model: bedrock/converse/global.amazon.ergo-1.0
+      aws_region_name: eu-west-1
+      api_key: os.environ/AWS_BEARER_TOKEN_BEDROCK
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+
+litellm_settings:
+  callbacks: ["prometheus"]
