@@ -23,6 +23,9 @@ services:
       LITELLM_MODE: PRODUCTION
       LITELLM_TELEMETRY: "False"
       PROXY_BASE_URL: https://litellm.${HOMELAB_DOMAIN}
+      # Budget alerts are posted here as JSON. The litellm template on the ntfy
+      # server formats them and the auth parameter carries the write-only token.
+      WEBHOOK_URL: ${NTFY_URL}?template=litellm&auth=${NTFY_AUTH}
       # Authentik OIDC. Access is limited by the application bindings in
       # authentik/terraform. Roles come from the litellm_role claim (the
       # "LiteLLM Role" scope mapping).

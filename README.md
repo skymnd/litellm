@@ -21,6 +21,7 @@ Copy `.env.template` to `.env` and fill it in.
 | `LITELLM_MASTER_KEY` | Admin key and break-glass login. Must start with `sk-` |
 | `LITELLM_SALT_KEY` | Encrypts credentials stored in the database. Set it once, changing it later makes stored credentials unreadable |
 | `AWS_BEARER_TOKEN_BEDROCK` | Bedrock API key for the `litellm-bedrock` IAM user |
+| `NTFY_URL`, `NTFY_AUTH` | ntfy topic for budget alerts and the base64 value of its write-only token. See the ntfy repo README |
 | `AUTHENTIK_URL` | Base URL of Authentik, for example `https://auth.domain.tld` |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | From the LiteLLM provider in Authentik |
 
@@ -38,6 +39,20 @@ spend shows as zero, and you can add `input_cost_per_token` and `output_cost_per
 The LiteLLM application is defined in `authentik/terraform` (`oauth2_providers.litellm`).
 
 The master key still works for username/password login (`admin` and the master key) if Authentik is down.
+
+## Budgets and alerts
+
+Set in `config.yaml`:
+
+| Budget | Value | Notes |
+| --- | --- | --- |
+| Each SSO user | $20 per month | `max_internal_user_budget`. Covers all of that user's personal keys. |
+| Whole proxy | $30 per month | `max_budget`. Everyone's spend together, including the master key. Requests fail once it is spent. |
+
+LiteLLM sends a budget alert to ntfy (topic `litellm-budget`) when 15% of a user or whole-proxy budget is left, and
+again when it is spent. It checks on the next request after spend crosses the threshold, and sends each alert at most
+once per 24 hours.
+```
 
 ## Creating and rotating the Bedrock API key
 
