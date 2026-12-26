@@ -12,6 +12,10 @@ general_settings:
   # Budget alerts go to ntfy through WEBHOOK_URL
   alerting: ["webhook"]
   alert_types: ["budget_alerts"]
+  # Traefik reaches LiteLLM over the Docker proxy network, so it is the peer address.
+  # LiteLLM then takes the client address from X-Forwarded-For for the failed sign-in
+  # limit. This is Docker's private range, the same one the coder repo trusts.
+  trusted_proxy_ranges: ["172.16.0.0/12"]
 
 litellm_settings:
   callbacks: ["prometheus"]
