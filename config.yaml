@@ -6,6 +6,14 @@ model_list:
       aws_region_name: eu-west-1
       api_key: os.environ/AWS_BEARER_TOKEN_BEDROCK
 
+  # Used by Mealie (recipe import and ingredient parsing). Text and images, no audio.
+  # Only the Global profile is available from eu-west-1.
+  - model_name: luna
+    litellm_params:
+      model: bedrock/converse/global.openai.gpt-6-luna
+      aws_region_name: eu-west-1
+      api_key: os.environ/AWS_BEARER_TOKEN_BEDROCK
+
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
