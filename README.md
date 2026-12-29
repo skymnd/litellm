@@ -27,23 +27,16 @@ Copy `.env.template` to `.env` and fill it in.
 
 ## Models
 
-`config.yaml` defines two models:
+`config.yaml` defines three models:
 
 | Model | Maps to | Used for |
 | --- | --- | --- |
 | `ergo` | `global.amazon.ergo-1.0` | Coding, for people signed in to LiteLLM |
-| `luna` | `global.openai.gpt-6-luna` | Mealie (recipe import and ingredient parsing). Accepts text and images, no audio |
+| `nova-lite` | `eu.amazon.nova-2-lite-v1:0` | Mealie (recipe import and ingredient parsing). Accepts text and images, no audio |
+| `luna` | `global.openai.gpt-6-luna` | Not usable yet, see below. Accepts text and images, no audio |
 
-Both use the Global inference profile in eu-west-1, the only kind available from EU Regions. Global profiles
-can process requests in any Region, so the data is not kept in the EU. For `luna`, Bedrock also keeps inputs and
-outputs that its abuse classifier flags for up to 30 days. The IAM policy for `luna` is in the `ai` unit of
-`terraform-aws`, and the first call may need OpenAI's model terms accepted in the Bedrock console. If it is
-denied, read the error: it can name the account's default Bedrock project as a missing resource.
-Prices come from LiteLLM's built-in price list, which it refreshes from GitHub at startup, so `ergo` has none in
-the config. `luna` has fallback prices in `config.yaml` ($0.10 per million input tokens, $0.50 per million output)
-in case the list lacks the model. After the first request, check that the spend in the UI is not zero. If a
-model is missing from the list, spend shows as zero, and you can add `input_cost_per_token` and
-`output_cost_per_token` under `litellm_params` as a fallback.
+Prices come from LiteLLM's built-in price list, which it refreshes from GitHub at startup, so none are set in
+the config.
 
 ## Key for Mealie
 
@@ -53,7 +46,7 @@ Mealie calls LiteLLM with its own virtual key so its spend is separate. Create i
 | Field | Value |
 | --- | --- |
 | Key alias | `mealie` |
-| Models | `luna` only |
+| Models | `nova-lite`, and `luna` if you want Mealie to switch once it is available |
 | Max budget | `5` (USD) |
 | Budget duration | `1mo` |
 
@@ -64,7 +57,7 @@ Test it with:
 ```sh
 curl https://litellm.<domain>/v1/chat/completions \
   -H "Authorization: Bearer <mealie key>" -H "Content-Type: application/json" \
-  -d '{"model":"luna","messages":[{"role":"user","content":"Say hello"}]}'
+  -d '{"model":"nova-lite","messages":[{"role":"user","content":"Say hello"}]}'
 ```
 
 ## Sign-in with Authentik

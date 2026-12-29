@@ -7,6 +7,17 @@ model_list:
       api_key: os.environ/AWS_BEARER_TOKEN_BEDROCK
 
   # Used by Mealie (recipe import and ingredient parsing). Text and images, no audio.
+  # The EU profile keeps requests in EU Regions. Bedrock has no structured output for
+  # Nova, so LiteLLM turns Mealie's JSON schema into a forced tool call on Converse.
+  - model_name: nova-lite
+    litellm_params:
+      model: bedrock/converse/eu.amazon.nova-2-lite-v1:0
+      aws_region_name: eu-west-1
+      api_key: os.environ/AWS_BEARER_TOKEN_BEDROCK
+
+  # Not usable yet: Bedrock blocks the newest third-party models on this account
+  # ("not available for this account") until it has more usage history. Kept so it
+  # works once AWS lifts that. Text and images, no audio.
   # Only the Global profile is available from eu-west-1.
   - model_name: luna
     litellm_params:
